@@ -156,6 +156,83 @@ public class McpAuthenticationHandlerTests(ITestOutputHelper outputHelper) : Kes
         Assert.Equal("http://localhost:5000/api/resource/tools", metadata!.Resource);
     }
 
+    [Fact]
+    public async Task Challenge_WithChallengeScopes_IncludesScopeParameter()
+    {
+        await using var app = await StartAuthenticationServerAsync(options => options.ChallengeScopes = ["mcp:tools", "mcp:read"]);
+
+        using var response = await HttpClient.GetAsync(new Uri("/resource/tools/list", UriKind.Relative), HttpCompletionOption.ResponseHeadersRead, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        var header = Assert.Single(response.Headers.WwwAuthenticate);
+        Assert.Equal("Bearer", header.Scheme);
+        Assert.Contains("scope=\"mcp:tools mcp:read\"", header.Parameter);
+        Assert.Contains("resource_metadata=\"http://localhost:5000/.well-known/oauth-protected-resource/resource/tools/list\"", header.Parameter);
+    }
+
+    [Fact]
+    public async Task Challenge_WithoutChallengeScopes_OmitsScopeParameter()
+    {
+        await using var app = await StartAuthenticationServerAsync();
+
+        using var response = await HttpClient.GetAsync(new Uri("/resource/tools/list", UriKind.Relative), HttpCompletionOption.ResponseHeadersRead, TestContext.Current.CancellationToken);
+
+        var header = Assert.Single(response.Headers.WwwAuthenticate);
+        Assert.DoesNotContain("scope=", header.Parameter);
+    }
+
+    [Fact]
+    public async Task Challenge_WithScopesInAuthenticationProperties_OverridesOptions()
+    {
+        await using var app = await StartAuthenticationServerAsync(options => options.ChallengeScopes = ["mcp:tools"]);
+
+        using var response = await HttpClient.GetAsync(new Uri("/challenge-with-scope", UriKind.Relative), HttpCompletionOption.ResponseHeadersRead, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        var header = Assert.Single(response.Headers.WwwAuthenticate);
+        Assert.Contains("scope=\"mcp:admin\"", header.Parameter);
+        Assert.DoesNotContain("mcp:tools", header.Parameter);
+    }
+
+    [Fact]
+    public async Task Forbid_WithChallengeScopes_SetsInsufficientScopeHeader()
+    {
+        await using var app = await StartAuthenticationServerAsync(options => options.ChallengeScopes = ["mcp:tools", "mcp:read"]);
+
+        using var response = await HttpClient.GetAsync(new Uri("/forbid", UriKind.Relative), HttpCompletionOption.ResponseHeadersRead, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        var header = Assert.Single(response.Headers.WwwAuthenticate);
+        Assert.Equal("Bearer", header.Scheme);
+        Assert.Contains("error=\"insufficient_scope\"", header.Parameter);
+        Assert.Contains("scope=\"mcp:tools mcp:read\"", header.Parameter);
+        Assert.Contains("resource_metadata=\"http://localhost:5000/.well-known/oauth-protected-resource/forbid\"", header.Parameter);
+    }
+
+    [Fact]
+    public async Task Forbid_WithScopesInAuthenticationProperties_SetsInsufficientScopeHeader()
+    {
+        await using var app = await StartAuthenticationServerAsync();
+
+        using var response = await HttpClient.GetAsync(new Uri("/forbid-with-scope", UriKind.Relative), HttpCompletionOption.ResponseHeadersRead, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        var header = Assert.Single(response.Headers.WwwAuthenticate);
+        Assert.Contains("error=\"insufficient_scope\"", header.Parameter);
+        Assert.Contains("scope=\"mcp:admin\"", header.Parameter);
+    }
+
+    [Fact]
+    public async Task Forbid_WithoutKnownScopes_LeavesResponseUnchanged()
+    {
+        await using var app = await StartAuthenticationServerAsync();
+
+        using var response = await HttpClient.GetAsync(new Uri("/forbid", UriKind.Relative), HttpCompletionOption.ResponseHeadersRead, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Empty(response.Headers.WwwAuthenticate);
+    }
+
     private async Task<WebApplication> StartAuthenticationServerAsync(Action<McpAuthenticationOptions>? configureOptions = null, PathString? pathBase = null)
     {
         var authenticationBuilder = Builder.Services.AddAuthentication(options =>
@@ -188,9 +265,15 @@ public class McpAuthenticationHandlerTests(ITestOutputHelper outputHelper) : Kes
         app.UseAuthorization();
         app.MapGet("/challenge", context => context.ChallengeAsync(McpAuthenticationDefaults.AuthenticationScheme));
         app.MapGet("/resource/{*resourcePath}", context => context.ChallengeAsync(McpAuthenticationDefaults.AuthenticationScheme));
+        app.MapGet("/challenge-with-scope", context => context.ChallengeAsync(McpAuthenticationDefaults.AuthenticationScheme, ScopeProperties("mcp:admin")));
+        app.MapGet("/forbid", context => context.ForbidAsync(McpAuthenticationDefaults.AuthenticationScheme));
+        app.MapGet("/forbid-with-scope", context => context.ForbidAsync(McpAuthenticationDefaults.AuthenticationScheme, ScopeProperties("mcp:admin")));
         await app.StartAsync(TestContext.Current.CancellationToken);
         return app;
     }
+
+    private static AuthenticationProperties ScopeProperties(string scope) =>
+        new(new Dictionary<string, string?> { [McpAuthenticationDefaults.ScopeProperty] = scope });
 
     private sealed class NoopBearerAuthenticationHandler(
         IOptionsMonitor<AuthenticationSchemeOptions> options,

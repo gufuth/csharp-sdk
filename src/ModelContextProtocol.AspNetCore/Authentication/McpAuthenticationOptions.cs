@@ -45,4 +45,24 @@ public class McpAuthenticationOptions : AuthenticationSchemeOptions
     /// supported scopes, and other information needed for clients to authenticate.
     /// </remarks>
     public ProtectedResourceMetadata? ResourceMetadata { get; set; }
+
+    /// <summary>
+    /// Gets or sets the OAuth scopes to advertise in the <c>WWW-Authenticate</c> header of challenge and forbid responses.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// When non-empty, a 401 response includes <c>scope="..."</c> so a client knows which scopes to request, and a 403
+    /// response includes <c>error="insufficient_scope"</c> with the same <c>scope</c> so a client can step up.
+    /// </para>
+    /// <para>
+    /// A scope list supplied through <see cref="McpAuthenticationDefaults.ScopeProperty"/> in the
+    /// <see cref="Microsoft.AspNetCore.Authentication.AuthenticationProperties"/> passed to challenge or forbid takes
+    /// precedence. When no scopes are known, the 401 header is unchanged and a 403 response gets no <c>WWW-Authenticate</c>
+    /// header, since the failure may not be caused by a missing scope.
+    /// </para>
+    /// <para>
+    /// The default is empty, which leaves existing responses unchanged.
+    /// </para>
+    /// </remarks>
+    public IList<string> ChallengeScopes { get; set; } = [];
 }

@@ -14,4 +14,13 @@ public static class McpAuthenticationDefaults
     /// The default value used for authentication scheme display name.
     /// </summary>
     public const string DisplayName = "MCP Authentication";
+
+    /// <summary>
+    /// The <see cref="Microsoft.AspNetCore.Authentication.AuthenticationProperties.Items"/> key whose value is a
+    /// space-delimited list of OAuth scopes to advertise in the <c>WWW-Authenticate</c> header of a challenge or forbid response.
+    /// </summary>
+    /// <remarks>
+    /// When set, this takes precedence over <see cref="McpAuthenticationOptions.ChallengeScopes"/> for that response.
+    /// </remarks>
+    public const string ScopeProperty = "scope";
 }

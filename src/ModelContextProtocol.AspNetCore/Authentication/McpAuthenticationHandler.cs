@@ -200,8 +200,39 @@ public partial class McpAuthenticationHandler : AuthenticationHandler<McpAuthent
 
         // Add the WWW-Authenticate header with Bearer scheme and resource metadata
         string headerValue = $"Bearer resource_metadata=\"{rawPrmDocumentUri}\"";
+        if (GetChallengeScope(properties) is { } scope)
+        {
+            headerValue += $", scope=\"{scope}\"";
+        }
+
         Response.Headers.Append(HeaderNames.WWWAuthenticate, headerValue);
         return base.HandleChallengeAsync(properties);
+    }
+
+    /// <inheritdoc />
+    protected override Task HandleForbiddenAsync(AuthenticationProperties properties)
+    {
+        // Only claim insufficient_scope when the required scopes are known; a 403 can have other causes.
+        if (GetChallengeScope(properties) is { } scope)
+        {
+            string rawPrmDocumentUri = GetAbsoluteResourceMetadataUri();
+            Response.Headers.Append(
+                HeaderNames.WWWAuthenticate,
+                $"Bearer error=\"insufficient_scope\", scope=\"{scope}\", resource_metadata=\"{rawPrmDocumentUri}\"");
+        }
+
+        return base.HandleForbiddenAsync(properties);
+    }
+
+    private string? GetChallengeScope(AuthenticationProperties properties)
+    {
+        if (properties.Items.TryGetValue(McpAuthenticationDefaults.ScopeProperty, out var propertyScope) &&
+            !string.IsNullOrWhiteSpace(propertyScope))
+        {
+            return propertyScope;
+        }
+
+        return Options.ChallengeScopes is { Count: > 0 } scopes ? string.Join(' ', scopes) : null;
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Resource metadata request host did not match configured host '{ConfiguredHost}'.")]
