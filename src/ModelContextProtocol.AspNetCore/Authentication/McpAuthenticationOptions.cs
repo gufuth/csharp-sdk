@@ -55,6 +55,15 @@ public class McpAuthenticationOptions : AuthenticationSchemeOptions
     /// response includes <c>error="insufficient_scope"</c> with the same <c>scope</c> so a client can step up.
     /// </para>
     /// <para>
+    /// List every scope the endpoint requires, not only the ones a particular token is missing. A client that treats the
+    /// challenge as the complete set would otherwise step up to a token that lacks scopes it still needs. Clients are
+    /// expected to request the union of these scopes and the ones they have already requested.
+    /// </para>
+    /// <para>
+    /// These scopes are sent with every 403 response from this scheme, including one caused by a role or other policy.
+    /// If an endpoint can be forbidden for reasons other than scope, leave this empty and supply scopes per response instead.
+    /// </para>
+    /// <para>
     /// A scope list supplied through <see cref="McpAuthenticationDefaults.ScopeProperty"/> in the
     /// <see cref="Microsoft.AspNetCore.Authentication.AuthenticationProperties"/> passed to challenge or forbid takes
     /// precedence. When no scopes are known, the 401 header is unchanged and a 403 response gets no <c>WWW-Authenticate</c>

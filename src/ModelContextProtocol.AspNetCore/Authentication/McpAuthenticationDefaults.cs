@@ -21,6 +21,7 @@ public static class McpAuthenticationDefaults
     /// </summary>
     /// <remarks>
     /// When set, this takes precedence over <see cref="McpAuthenticationOptions.ChallengeScopes"/> for that response.
+    /// The value should be the full set of scopes the request requires, not only the ones missing from the token.
     /// </remarks>
     public const string ScopeProperty = "scope";
 }
