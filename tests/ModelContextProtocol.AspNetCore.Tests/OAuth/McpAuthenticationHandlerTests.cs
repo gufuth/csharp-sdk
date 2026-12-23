@@ -195,18 +195,15 @@ public class McpAuthenticationHandlerTests(ITestOutputHelper outputHelper) : Kes
     }
 
     [Fact]
-    public async Task Forbid_WithChallengeScopes_SetsInsufficientScopeHeader()
+    public async Task Forbid_WithChallengeScopes_DoesNotClaimInsufficientScope()
     {
+        // A role or other policy failure reaches the handler like any other forbid, with no scopes supplied.
         await using var app = await StartAuthenticationServerAsync(options => options.ChallengeScopes = ["mcp:tools", "mcp:read"]);
 
         using var response = await HttpClient.GetAsync(new Uri("/forbid", UriKind.Relative), HttpCompletionOption.ResponseHeadersRead, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        var header = Assert.Single(response.Headers.WwwAuthenticate);
-        Assert.Equal("Bearer", header.Scheme);
-        Assert.Contains("error=\"insufficient_scope\"", header.Parameter);
-        Assert.Contains("scope=\"mcp:tools mcp:read\"", header.Parameter);
-        Assert.Contains("resource_metadata=\"http://localhost:5000/.well-known/oauth-protected-resource/forbid\"", header.Parameter);
+        Assert.Empty(response.Headers.WwwAuthenticate);
     }
 
     [Fact]
@@ -218,8 +215,10 @@ public class McpAuthenticationHandlerTests(ITestOutputHelper outputHelper) : Kes
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         var header = Assert.Single(response.Headers.WwwAuthenticate);
+        Assert.Equal("Bearer", header.Scheme);
         Assert.Contains("error=\"insufficient_scope\"", header.Parameter);
         Assert.Contains("scope=\"mcp:admin\"", header.Parameter);
+        Assert.Contains("resource_metadata=\"http://localhost:5000/.well-known/oauth-protected-resource/forbid-with-scope\"", header.Parameter);
     }
 
     [Fact]

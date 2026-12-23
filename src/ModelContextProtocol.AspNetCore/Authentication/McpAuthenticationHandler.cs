@@ -212,8 +212,9 @@ public partial class McpAuthenticationHandler : AuthenticationHandler<McpAuthent
     /// <inheritdoc />
     protected override Task HandleForbiddenAsync(AuthenticationProperties properties)
     {
-        // Only claim insufficient_scope when the required scopes are known; a 403 can have other causes.
-        if (GetChallengeScope(properties) is { } scope)
+        // A 403 can have other causes, such as a role check, and this handler is not told which one failed.
+        // Only claim insufficient_scope when the caller supplies scopes for this response.
+        if (GetPropertyScope(properties) is { } scope)
         {
             string rawPrmDocumentUri = GetAbsoluteResourceMetadataUri();
             Response.Headers.Append(
@@ -224,16 +225,13 @@ public partial class McpAuthenticationHandler : AuthenticationHandler<McpAuthent
         return base.HandleForbiddenAsync(properties);
     }
 
-    private string? GetChallengeScope(AuthenticationProperties properties)
-    {
-        if (properties.Items.TryGetValue(McpAuthenticationDefaults.ScopeProperty, out var propertyScope) &&
-            !string.IsNullOrWhiteSpace(propertyScope))
-        {
-            return propertyScope;
-        }
+    private string? GetChallengeScope(AuthenticationProperties properties) =>
+        GetPropertyScope(properties) ??
+        (Options.ChallengeScopes is { Count: > 0 } scopes ? string.Join(' ', scopes) : null);
 
-        return Options.ChallengeScopes is { Count: > 0 } scopes ? string.Join(' ', scopes) : null;
-    }
+    private static string? GetPropertyScope(AuthenticationProperties properties) =>
+        properties.Items.TryGetValue(McpAuthenticationDefaults.ScopeProperty, out var scope) &&
+        !string.IsNullOrWhiteSpace(scope) ? scope : null;
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Resource metadata request host did not match configured host '{ConfiguredHost}'.")]
     private static partial void LogResourceMetadataHostMismatch(ILogger logger, string configuredHost);

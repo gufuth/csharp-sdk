@@ -47,12 +47,11 @@ public class McpAuthenticationOptions : AuthenticationSchemeOptions
     public ProtectedResourceMetadata? ResourceMetadata { get; set; }
 
     /// <summary>
-    /// Gets or sets the OAuth scopes to advertise in the <c>WWW-Authenticate</c> header of challenge and forbid responses.
+    /// Gets or sets the OAuth scopes to advertise in the <c>WWW-Authenticate</c> header of challenge responses.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// When non-empty, a 401 response includes <c>scope="..."</c> so a client knows which scopes to request, and a 403
-    /// response includes <c>error="insufficient_scope"</c> with the same <c>scope</c> so a client can step up.
+    /// When non-empty, a 401 response includes <c>scope="..."</c> so a client knows which scopes to request.
     /// </para>
     /// <para>
     /// List every scope the endpoint requires, not only the ones a particular token is missing. A client that treats the
@@ -60,14 +59,11 @@ public class McpAuthenticationOptions : AuthenticationSchemeOptions
     /// expected to request the union of these scopes and the ones they have already requested.
     /// </para>
     /// <para>
-    /// These scopes are sent with every 403 response from this scheme, including one caused by a role or other policy.
-    /// If an endpoint can be forbidden for reasons other than scope, leave this empty and supply scopes per response instead.
-    /// </para>
-    /// <para>
-    /// A scope list supplied through <see cref="McpAuthenticationDefaults.ScopeProperty"/> in the
-    /// <see cref="Microsoft.AspNetCore.Authentication.AuthenticationProperties"/> passed to challenge or forbid takes
-    /// precedence. When no scopes are known, the 401 header is unchanged and a 403 response gets no <c>WWW-Authenticate</c>
-    /// header, since the failure may not be caused by a missing scope.
+    /// These scopes are not added to 403 responses, because a 403 can be caused by a role or other policy that no scope
+    /// would satisfy. To answer a scope failure with <c>error="insufficient_scope"</c>, supply the scopes through
+    /// <see cref="McpAuthenticationDefaults.ScopeProperty"/> in the
+    /// <see cref="Microsoft.AspNetCore.Authentication.AuthenticationProperties"/> passed to forbid. The same property
+    /// takes precedence over this list on a challenge.
     /// </para>
     /// <para>
     /// The default is empty, which leaves existing responses unchanged.
